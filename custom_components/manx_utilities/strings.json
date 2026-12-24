@@ -1,0 +1,57 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Manx Utilities",
+        "description": "Sign in with the email and password you use for the Manx Utilities app.",
+        "data": {
+          "username": "Email",
+          "password": "Password"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "The password for {username} no longer works. Enter the current one.",
+        "data": {
+          "password": "Password"
+        }
+      },
+      "meter": {
+        "title": "Choose a meter",
+        "description": "Several electricity meters were found on this account.",
+        "data": {
+          "meter": "Meter"
+        }
+      },
+      "reconfigure": {
+        "title": "Change password",
+        "description": "Enter the new Manx Utilities password for {username}.",
+        "data": {
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Email or password was not accepted.",
+      "cannot_connect": "Could not reach Manx Utilities. Try again in a few minutes.",
+      "no_meter": "No electricity meter with usage and cost was found on this account."
+    },
+    "abort": {
+      "already_configured": "This account is already set up.",
+      "reauth_successful": "Password updated.",
+      "reconfigure_successful": "Password updated."
+    }
+  },
+  "services": {
+    "backfill": {
+      "name": "Import history",
+      "description": "Load your meter history into the Energy dashboard statistics. Safe to run again. The last few days are always kept up to date automatically.",
+      "fields": {
+        "start_date": {
+          "name": "Start date",
+          "description": "First day to import. Leave empty to start in March 2023."
+        }
+      }
+    }
+  }
+}

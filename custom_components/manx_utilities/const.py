@@ -1,0 +1,33 @@
+"""Constants for the Manx Utilities integration."""
+
+from datetime import timedelta
+
+DOMAIN = "manx_utilities"
+
+BASE_URL = "https://api.manxutilities.im/api/v0-1"
+APP_ID = "8f56d0c3-351b-43aa-bf86-b49dbacd18dc"
+USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15"
+
+# Config entry keys for the meter found at sign-in
+CONF_KWH_RESOURCE = "kwh_resource_id"
+CONF_COST_RESOURCE = "cost_resource_id"
+CONF_ENTITY_ID = "virtual_entity_id"
+
+# How the API labels the two series we need
+CLASSIFIER_KWH = "electricity.consumption"
+CLASSIFIER_COST = "electricity.consumption.cost"
+
+METER_TIMEZONE = "Europe/Isle_of_Man"
+
+UPDATE_INTERVAL = timedelta(minutes=15)
+LOOKBACK_DAYS = 3  # days before today that are re-read on every poll
+
+# Same ids the old bridge used, so the Energy dashboard keeps working.
+STAT_KWH = f"{DOMAIN}:grid_kwh"
+STAT_COST = f"{DOMAIN}:grid_cost"
+
+# One-off history import
+BACKFILL_DEFAULT_START = (2023, 3, 1)  # the meter was set up in March 2023
+BACKFILL_PLANS = (("PT1H", 7), ("PT30M", 4))  # (reading period, days per request)
+
+CATCHUP_MAX_DAYS = 60  # longest gap filled automatically after an outage

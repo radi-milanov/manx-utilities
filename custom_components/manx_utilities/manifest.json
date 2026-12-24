@@ -1,0 +1,16 @@
+{
+  "domain": "manx_utilities",
+  "name": "Manx Utilities",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": [
+    "recorder",
+    "persistent_notification"
+  ],
+  "documentation": "https://github.com/radi-milanov/manx-utilities",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/radi-milanov/manx-utilities/issues",
+  "requirements": [],
+  "version": "0.8.0"
+}
