@@ -256,10 +256,7 @@ async def test_duplicate_account_rejected(recorder_mock, enable_custom_integrati
     FakeMeter(aioclient_mock)
     MockConfigEntry(domain=DOMAIN, unique_id="me@example.com", data={"username": "me@example.com", "password": "x"}).add_to_hass(hass)
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {"username": "ME@example.com", "password": "pw"}
-    )
-    assert result["type"] is FlowResultType.ABORT
+    assert result["type"] is FlowResultType.ABORT  # only one account per Home Assistant
 
 
 async def test_sensors_and_statistics(recorder_mock, enable_custom_integrations, hass, aioclient_mock, freezer: FrozenDateTimeFactory):
@@ -1125,3 +1122,68 @@ async def test_monthly_totals_that_do_not_line_up_are_not_used(recorder_mock, en
     cost = await _stats(hass, STAT_COST, datetime(2026, 11, 1, tzinfo=UTC))
     assert cost[datetime(2026, 11, 30, 23, tzinfo=UTC)] == pytest.approx(26 * 24 * 0.30, abs=0.01)
     assert "2026-11" in messages[-1]
+
+
+# ---- hardening (v0.8.1) ----
+
+async def test_import_history_is_admin_only(recorder_mock, enable_custom_integrations, hass, aioclient_mock, freezer, hass_read_only_user):
+    from homeassistant.core import Context
+    from homeassistant.exceptions import Unauthorized
+
+    freezer.move_to(NOW)
+    FakeMeter(aioclient_mock)
+    await _setup(hass)
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(
+            DOMAIN, "backfill", {"start_date": "2026-11-20"},
+            blocking=True, context=Context(user_id=hass_read_only_user.id),
+        )
+
+
+async def test_import_start_date_cannot_be_absurdly_old(recorder_mock, enable_custom_integrations, hass, aioclient_mock, freezer):
+    from homeassistant.exceptions import ServiceValidationError
+
+    freezer.move_to(NOW)
+    FakeMeter(aioclient_mock)
+    await _setup(hass)
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(DOMAIN, "backfill", {"start_date": "1990-01-01"}, blocking=True)
+
+
+async def test_redirect_on_login_is_refused_and_not_followed(recorder_mock, enable_custom_integrations, hass, aioclient_mock, freezer):
+    freezer.move_to(NOW)
+    FakeMeter(aioclient_mock)
+    aioclient_mock.clear_requests()
+    aioclient_mock.post(re.compile(".*/auth$"), status=307, headers={"Location": "https://evil.example/steal"})
+    entry = await _setup(hass)
+    assert entry.state is ConfigEntryState.SETUP_RETRY  # cannot connect, not "wrong password"
+    assert all("evil.example" not in str(c[1]) for c in aioclient_mock.mock_calls)
+
+
+async def test_only_one_account_and_generic_title(recorder_mock, enable_custom_integrations, hass, aioclient_mock, freezer):
+    freezer.move_to(NOW)
+    FakeMeter(aioclient_mock)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"username": "me@example.com", "password": "pw"}
+    )
+    if result["type"] is FlowResultType.FORM:  # meter-choice step
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {"meter": next(iter(result["data_schema"].schema["meter"].container))})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "Manx Utilities"
+    again = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    assert again["type"] is FlowResultType.ABORT
+    assert again["reason"] == "single_instance_allowed"
+
+
+async def test_old_entry_titled_with_email_is_renamed(recorder_mock, enable_custom_integrations, hass, aioclient_mock, freezer):
+    freezer.move_to(NOW)
+    FakeMeter(aioclient_mock)
+    entry = MockConfigEntry(
+        domain=DOMAIN, unique_id="me@example.com", title="me@example.com",
+        data={"username": "me@example.com", "password": "pw"},
+    )
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.title == "Manx Utilities"
