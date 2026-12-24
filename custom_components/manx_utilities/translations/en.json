@@ -39,7 +39,8 @@
     "abort": {
       "already_configured": "This account is already set up.",
       "reauth_successful": "Password updated.",
-      "reconfigure_successful": "Password updated."
+      "reconfigure_successful": "Password updated.",
+      "single_instance_allowed": "Only one Manx Utilities account can be set up."
     }
   },
   "services": {
