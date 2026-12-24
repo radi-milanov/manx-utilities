@@ -18,6 +18,7 @@ from homeassistant.exceptions import (
 )
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.typing import ConfigType
 
 from .api import CannotConnect, InvalidAuth, ManxUtilitiesApi
@@ -52,7 +53,10 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                 hass, _run_backfill(hass, coordinator, start), f"{DOMAIN}_backfill"
             )
 
-    hass.services.async_register(DOMAIN, SERVICE_BACKFILL, handle_backfill, schema=BACKFILL_SCHEMA)
+    # rewrites Energy statistics and makes many requests to the utility: administrators only
+    async_register_admin_service(
+        hass, DOMAIN, SERVICE_BACKFILL, handle_backfill, schema=BACKFILL_SCHEMA
+    )
     return True
 
 
@@ -104,6 +108,8 @@ async def _run_backfill(hass: HomeAssistant, coordinator: ManxUtilitiesCoordinat
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ManxConfigEntry) -> bool:
+    if entry.title == entry.data.get(CONF_USERNAME):  # older installs showed the email address
+        hass.config_entries.async_update_entry(entry, title="Manx Utilities")
     api = ManxUtilitiesApi(
         async_get_clientsession(hass),
         entry.data[CONF_USERNAME],

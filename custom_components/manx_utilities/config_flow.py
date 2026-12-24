@@ -46,7 +46,7 @@ class ManxUtilitiesConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def _create(self, meter: Meter) -> ConfigFlowResult:
         return self.async_create_entry(
-            title=self._username,
+            title="Manx Utilities",
             data={
                 CONF_USERNAME: self._username,
                 CONF_PASSWORD: self._password,

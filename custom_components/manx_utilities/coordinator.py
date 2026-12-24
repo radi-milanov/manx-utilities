@@ -24,6 +24,7 @@ from homeassistant.util import dt as dt_util
 from .api import CannotConnect, InvalidAuth, ManxUtilitiesApi
 from .const import (
     BACKFILL_DEFAULT_START,
+    BACKFILL_MIN_START,
     BACKFILL_PLANS,
     CATCHUP_MAX_DAYS,
     DOMAIN,
@@ -657,6 +658,10 @@ class ManxUtilitiesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         today = dt_util.utcnow().astimezone(tz).date()
         window_day = today - timedelta(days=LOOKBACK_DAYS)
         first = start or date(*BACKFILL_DEFAULT_START)
+        if first < date(*BACKFILL_MIN_START):
+            raise ServiceValidationError(
+                f"Start date must be {date(*BACKFILL_MIN_START)} or later."
+            )
         if first >= window_day:
             raise ServiceValidationError(
                 f"Nothing to import: the last {LOOKBACK_DAYS + 1} days are already "

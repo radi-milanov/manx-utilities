@@ -31,3 +31,4 @@ BACKFILL_DEFAULT_START = (2023, 3, 1)  # the meter was set up in March 2023
 BACKFILL_PLANS = (("PT1H", 7), ("PT30M", 4))  # (reading period, days per request)
 
 CATCHUP_MAX_DAYS = 60  # longest gap filled automatically after an outage
+BACKFILL_MIN_START = (2020, 1, 1)  # no smart-meter history exists before this

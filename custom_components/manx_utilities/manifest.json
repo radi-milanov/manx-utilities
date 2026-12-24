@@ -1,7 +1,9 @@
 {
   "domain": "manx_utilities",
   "name": "Manx Utilities",
-  "codeowners": [],
+  "codeowners": [
+    "@radi-milanov"
+  ],
   "config_flow": true,
   "dependencies": [
     "recorder",
@@ -12,5 +14,6 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/radi-milanov/manx-utilities/issues",
   "requirements": [],
-  "version": "0.8.0"
+  "version": "0.8.1",
+  "single_config_entry": true
 }

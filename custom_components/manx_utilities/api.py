@@ -51,7 +51,10 @@ class ManxUtilitiesApi:
                     "Accept": "application/json",
                 },
                 timeout=TIMEOUT,
+                allow_redirects=False,  # never send the password to another address
             ) as resp:
+                if 300 <= resp.status < 400:
+                    raise CannotConnect("Unexpected redirect from the login service")
                 if resp.status in (400, 401, 403):
                     raise InvalidAuth("Login rejected")
                 resp.raise_for_status()
@@ -79,7 +82,10 @@ class ManxUtilitiesApi:
                         "Accept": "application/json",
                     },
                     timeout=TIMEOUT,
+                    allow_redirects=False,  # never send the token to another address
                 ) as resp:
+                    if 300 <= resp.status < 400:
+                        raise CannotConnect("Unexpected redirect from the service")
                     if resp.status in (401, 403) and attempt == 1:
                         await self.login()
                         continue
