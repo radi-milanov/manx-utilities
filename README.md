@@ -15,12 +15,18 @@ Brings your **Manx Utilities Smart Living** electricity meter into Home Assistan
 | kWh and cost this year / last year | From the monthly totals (4 requests a day). Monthly cost includes the standing charge |
 | Credit balance, Days of credit left | Prepayment accounts only. Days left is the balance divided by your average daily cost over the last three full days |
 | Unit rate, Standing charge | From your tariff (unit rate shows *unknown* if the tariff has several rates) |
-| Data up to, Last poll | Diagnostics: how fresh the meter data and the integration are |
+| Data up to, Last poll | Diagnostics: the end of the newest half hour with real readings (so you can see how far behind the meter data is), and when the integration last polled |
 
 It also keeps two long-term statistics up to date for the Energy dashboard, hour by hour, which is the part that makes the Energy dashboard match the app:
 
 - `manx_utilities:grid_kwh` (energy)
 - `manx_utilities:grid_cost` (cost in GBP)
+
+The **Unit rate** sensor can be used as the electricity price in the Energy dashboard ("Use an entity with the current price").
+
+**More than one account:** the first account keeps the ids above, so nothing changes for existing installs. Any further account (for example a friend's, on a separate Home Assistant is the normal case, but several on one is fine) gets its own pair, `manx_utilities:<key>_grid_kwh` and `..._grid_cost`, so the accounts never overwrite each other. The key is shown in the statistic's name.
+
+**Diagnostics:** *Settings, Devices & services, Manx Utilities, Download diagnostics* gives a file you can share when asking for help. Your email, password and meter ids are removed from it.
 
 ## Install
 
