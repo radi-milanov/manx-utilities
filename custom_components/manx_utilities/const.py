@@ -22,9 +22,21 @@ METER_TIMEZONE = "Europe/Isle_of_Man"
 UPDATE_INTERVAL = timedelta(minutes=15)
 LOOKBACK_DAYS = 3  # days before today that are re-read on every poll
 
-# Same ids the old bridge used, so the Energy dashboard keeps working.
+# Long-term statistics. The first account keeps the ids the Energy dashboard already uses;
+# any further account gets its own pair, so two meters never overwrite each other.
 STAT_KWH = f"{DOMAIN}:grid_kwh"
 STAT_COST = f"{DOMAIN}:grid_cost"
+CONF_STATS_KEY = "statistics_key"  # "" or missing = the original ids
+
+
+def statistic_ids(key: str | None) -> tuple[str, str]:
+    """(kWh id, cost id) for an entry; an empty key means the original ids."""
+    if not key:
+        return STAT_KWH, STAT_COST
+    return f"{DOMAIN}:{key}_grid_kwh", f"{DOMAIN}:{key}_grid_cost"
+
+
+STALE_AFTER = timedelta(hours=6)  # readings older than this count as delayed
 
 # One-off history import
 BACKFILL_DEFAULT_START = (2023, 3, 1)  # the meter was set up in March 2023

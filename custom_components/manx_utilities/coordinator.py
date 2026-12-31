@@ -30,9 +30,9 @@ from .const import (
     DOMAIN,
     LOOKBACK_DAYS,
     METER_TIMEZONE,
-    STAT_COST,
-    STAT_KWH,
+    CONF_STATS_KEY,
     UPDATE_INTERVAL,
+    statistic_ids,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -43,10 +43,14 @@ SLOT = timedelta(minutes=30)
 BACKFILL_PAUSE = 0.2  # seconds between history requests, to be gentle with the API
 
 # name, unit and unit class of the two long-term statistics
-STAT_INFO = {
-    STAT_KWH: ("Manx Utilities Grid", "kWh", "energy"),
-    STAT_COST: ("Manx Utilities Grid Cost", "GBP", None),
-}
+def stat_info(key: str | None) -> dict[str, tuple[str, str, str | None]]:
+    """Name, unit and unit class of the two long-term statistics of one entry."""
+    kwh_id, cost_id = statistic_ids(key)
+    suffix = f" ({key})" if key else ""
+    return {
+        kwh_id: (f"Manx Utilities Grid{suffix}", "kWh", "energy"),
+        cost_id: (f"Manx Utilities Grid Cost{suffix}", "GBP", None),
+    }
 
 # (first day it applies, standing charge in pence per day, unit rate in pence per kWh)
 Tariff = tuple[date, float | None, float | None]
@@ -188,6 +192,9 @@ class ManxUtilitiesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._kwh_id = kwh_id
         self._cost_id = cost_id
         self._entity_id = entity_id
+        key = entry.data.get(CONF_STATS_KEY)
+        self.stat_kwh, self.stat_cost = statistic_ids(key)
+        self._stat_info = stat_info(key)
         self._balance: float | None = None
         self._balance_ok: bool | None = None  # None = not tried yet
         self._balance_tried: datetime | None = None  # last look while it wasn't working
@@ -479,8 +486,8 @@ class ManxUtilitiesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 cost_hours[hour] = cost_hours.get(hour, 0.0) + pounds
         written: dict[str, int] = {}
         for statistic_id, hours in (
-            (STAT_KWH, hourly_sums(kwh, 1.0, now_utc)),
-            (STAT_COST, cost_hours),
+            (self.stat_kwh, hourly_sums(kwh, 1.0, now_utc)),
+            (self.stat_cost, cost_hours),
         ):
             if not hours:
                 continue
@@ -491,7 +498,7 @@ class ManxUtilitiesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     def _store(self, statistic_id: str, hours: dict[datetime, float], running: float) -> float:
         """Write one row per hour as a running total starting from `running`; returns the end total."""
-        name, unit, unit_class = STAT_INFO[statistic_id]
+        name, unit, unit_class = self._stat_info[statistic_id]
         rows: list[StatisticData] = []
         for hour in sorted(hours):
             running += hours[hour]
@@ -556,9 +563,9 @@ class ManxUtilitiesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         def read(period: str, start: datetime) -> list[Any]:
             found = statistics_during_period(
-                self.hass, start, before, {STAT_KWH}, period, None, {"sum"}
+                self.hass, start, before, {self.stat_kwh}, period, None, {"sum"}
             )
-            return found.get(STAT_KWH, [])
+            return found.get(self.stat_kwh, [])
 
         def latest(rows: list[Any]) -> datetime:
             raw = max(r["start"] for r in rows)
@@ -634,8 +641,8 @@ class ManxUtilitiesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         async with self._stats_lock:
             for statistic_id, hours in (
-                (STAT_KWH, complete(kwh_hours)),
-                (STAT_COST, complete(cost_hours)),
+                (self.stat_kwh, complete(kwh_hours)),
+                (self.stat_cost, complete(cost_hours)),
             ):
                 self._store(statistic_id, hours, await self._prior_sum(statistic_id, begin))
             await get_instance(self.hass).async_block_till_done()
@@ -855,8 +862,8 @@ class ManxUtilitiesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         near = [h for h in cost_hours if first_hour - timedelta(days=1) <= h < first_hour]
         cost_begin = min(near + [first_hour])  # the first day's standing charge may come earlier
         jobs = (
-            (STAT_KWH, complete(kwh_hours, first_hour)),
-            (STAT_COST, complete(cost_hours, cost_begin)),
+            (self.stat_kwh, complete(kwh_hours, first_hour)),
+            (self.stat_cost, complete(cost_hours, cost_begin)),
         )
         totals: dict[str, float] = {}
         async with self._stats_lock:
@@ -869,8 +876,8 @@ class ManxUtilitiesCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return {
             "from": first_hour.astimezone(tz).date(),
             "to": last_day,
-            "kwh": totals[STAT_KWH],
-            "cost": totals[STAT_COST],
+            "kwh": totals[self.stat_kwh],
+            "cost": totals[self.stat_cost],
             "standing_from": standing_from,
             "derived_months": len({(d.year, d.month) for d in derived}),
             "skipped_months": skipped,

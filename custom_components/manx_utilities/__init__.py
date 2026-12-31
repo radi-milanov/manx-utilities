@@ -61,7 +61,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def _run_backfill(hass: HomeAssistant, coordinator: ManxUtilitiesCoordinator, start) -> None:
-    notification_id = f"{DOMAIN}_backfill"
+    notification_id = f"{DOMAIN}_backfill_{coordinator.config_entry.entry_id}"
     title = "Manx Utilities history import"
     persistent_notification.async_create(
         hass,

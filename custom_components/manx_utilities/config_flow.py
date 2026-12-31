@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any
+from uuid import uuid4
 
 import voluptuous as vol
 
@@ -20,7 +21,13 @@ from homeassistant.helpers.selector import (
 )
 
 from .api import CannotConnect, InvalidAuth, ManxUtilitiesApi
-from .const import CONF_COST_RESOURCE, CONF_ENTITY_ID, CONF_KWH_RESOURCE, DOMAIN
+from .const import (
+    CONF_COST_RESOURCE,
+    CONF_ENTITY_ID,
+    CONF_KWH_RESOURCE,
+    CONF_STATS_KEY,
+    DOMAIN,
+)
 from .discovery import Meter, discover_meters
 
 PASSWORD_FIELD = TextSelector(
@@ -44,6 +51,14 @@ class ManxUtilitiesConfigFlow(ConfigFlow, domain=DOMAIN):
         self._password = ""  # nosec B105
         self._meters: dict[str, Meter] = {}
 
+    def _statistics_key(self) -> str:
+        """"" for the first account (keeps the original Energy statistics ids), else a new key."""
+        if not any(
+            not e.data.get(CONF_STATS_KEY) for e in self._async_current_entries(include_ignore=False)
+        ):
+            return ""
+        return f"acc{uuid4().hex[:6]}"
+
     def _create(self, meter: Meter) -> ConfigFlowResult:
         return self.async_create_entry(
             title="Manx Utilities",
@@ -53,6 +68,7 @@ class ManxUtilitiesConfigFlow(ConfigFlow, domain=DOMAIN):
                 CONF_KWH_RESOURCE: meter.kwh_id,
                 CONF_COST_RESOURCE: meter.cost_id,
                 CONF_ENTITY_ID: meter.entity_id,
+                CONF_STATS_KEY: self._statistics_key(),
             },
         )
 
