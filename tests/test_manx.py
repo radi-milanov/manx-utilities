@@ -229,6 +229,7 @@ async def test_config_flow_ok(recorder_mock: Recorder, enable_custom_integration
         "kwh_resource_id": KWH_RESOURCE_ID,
         "cost_resource_id": COST_RESOURCE_ID,
         "virtual_entity_id": VE_ID,
+        "statistics_key": "",
     }
 
 
@@ -256,7 +257,11 @@ async def test_duplicate_account_rejected(recorder_mock, enable_custom_integrati
     FakeMeter(aioclient_mock)
     MockConfigEntry(domain=DOMAIN, unique_id="me@example.com", data={"username": "me@example.com", "password": "x"}).add_to_hass(hass)
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
-    assert result["type"] is FlowResultType.ABORT  # only one account per Home Assistant
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"username": "me@example.com", "password": "x"}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
 
 
 async def test_sensors_and_statistics(recorder_mock, enable_custom_integrations, hass, aioclient_mock, freezer: FrozenDateTimeFactory):
@@ -1160,7 +1165,7 @@ async def test_redirect_on_login_is_refused_and_not_followed(recorder_mock, enab
     assert all("evil.example" not in str(c[1]) for c in aioclient_mock.mock_calls)
 
 
-async def test_only_one_account_and_generic_title(recorder_mock, enable_custom_integrations, hass, aioclient_mock, freezer):
+async def test_first_account_keeps_original_statistics_ids_and_generic_title(recorder_mock, enable_custom_integrations, hass, aioclient_mock, freezer):
     freezer.move_to(NOW)
     FakeMeter(aioclient_mock)
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
@@ -1171,9 +1176,57 @@ async def test_only_one_account_and_generic_title(recorder_mock, enable_custom_i
         result = await hass.config_entries.flow.async_configure(result["flow_id"], {"meter": next(iter(result["data_schema"].schema["meter"].container))})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Manx Utilities"
-    again = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
-    assert again["type"] is FlowResultType.ABORT
-    assert again["reason"] == "single_instance_allowed"
+    assert result["data"]["statistics_key"] == ""  # the original ids, nothing to migrate
+
+
+async def test_second_account_gets_its_own_statistics_ids(recorder_mock, enable_custom_integrations, hass, aioclient_mock, freezer):
+    freezer.move_to(NOW)
+    FakeMeter(aioclient_mock)
+    first = await _setup(hass)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"username": "friend@example.com", "password": "pw"}
+    )
+    if result["type"] is FlowResultType.FORM:
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {"meter": next(iter(result["data_schema"].schema["meter"].container))})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    key = result["data"]["statistics_key"]
+    assert key
+    await hass.async_block_till_done()
+    second = hass.config_entries.async_entries(DOMAIN)[-1]
+    assert first.runtime_data.stat_kwh == "manx_utilities:grid_kwh"
+    assert second.runtime_data.stat_kwh == f"manx_utilities:{key}_grid_kwh"
+    assert second.runtime_data.stat_cost == f"manx_utilities:{key}_grid_cost"
+    assert first.runtime_data.stat_kwh != second.runtime_data.stat_kwh
+
+
+async def test_same_account_cannot_be_added_twice(recorder_mock, enable_custom_integrations, hass, aioclient_mock, freezer):
+    freezer.move_to(NOW)
+    FakeMeter(aioclient_mock)
+    await _setup(hass)
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"username": "ME@example.com", "password": "pw"}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
+async def test_diagnostics_hide_account_details(recorder_mock, enable_custom_integrations, hass, aioclient_mock, freezer):
+    from custom_components.manx_utilities.diagnostics import async_get_config_entry_diagnostics
+
+    freezer.move_to(NOW)
+    FakeMeter(aioclient_mock)
+    entry = await _setup(hass)
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    text = str(diag)
+    assert "me@example.com" not in text
+    assert entry.data["password"] not in text
+    for key in ("kwh_resource", "cost_resource", "entity_id"):
+        if entry.data.get(key):
+            assert str(entry.data[key]) not in text
+    assert diag["statistic_ids"] == ["manx_utilities:grid_kwh", "manx_utilities:grid_cost"]
+    assert "data_up_to" in diag
 
 
 async def test_old_entry_titled_with_email_is_renamed(recorder_mock, enable_custom_integrations, hass, aioclient_mock, freezer):
